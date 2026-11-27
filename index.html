@@ -473,9 +473,9 @@ $('#pV').innerHTML=ic('plus',20);$('#pO').innerHTML=ic('plus',18);$('#pA').inner
 (function(){const tl=$('#tl');let d0=0,p0=0;
 const dist=e=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
 tl.addEventListener('touchstart',e=>{if(e.touches.length===2){d0=dist(e)||1;p0=S.pps;S.pinch=true;if(S.playing)pause()}},{passive:true});
-tl.addEventListener('touchmove',e=>{if(e.touches.length===2&&d0){e.preventDefault();const T=S.T;S.pps=clamp(p0*dist(e)/d0,.4,300);drawTracks();tl.scrollLeft=T*S.pps}},{passive:false});
+window.addEventListener('touchmove',e=>{if(e.touches.length===2&&d0){e.preventDefault();const T=S.T;S.pps=clamp(p0*dist(e)/d0,.4,300);drawTracks();tl.scrollLeft=T*S.pps}},{passive:false});
 const end=e=>{if(e.touches.length<2&&d0){d0=0;setTimeout(()=>{S.pinch=false},150)}};
-tl.addEventListener('touchend',end,{passive:true});tl.addEventListener('touchcancel',end,{passive:true});
+window.addEventListener('touchend',end,{passive:true});window.addEventListener('touchcancel',end,{passive:true});
 })();
 $('#ovIn').onchange=async e=>{const f=[...e.target.files];e.target.value='';if(f.length)await addOverlays(f)};
 $('#musicIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)await addMusic(f)};
