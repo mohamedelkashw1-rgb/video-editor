@@ -142,7 +142,7 @@ input[type=color]{padding:2px;height:36px;width:50px}
   <div id="sheet" hidden><div class="sh"><b id="shT"></b><button class="ib" id="shX"></button></div><div class="sb" id="shB"></div></div>
   <div id="tools"></div>
 </div>
-<input type="file" id="vidIn" multiple accept="video/*" hidden>
+<input type="file" id="vidIn" multiple accept="video/*,.mp4,.mov,.mkv,.webm,.3gp,.3gpp,.avi,.m4v,.mts,.m2ts,.ts,.flv,.wmv,.mpg,.mpeg,.hevc" hidden>
 <input type="file" id="imgIn" multiple accept="image/*" hidden>
 <input type="file" id="ovIn" multiple accept="image/*" hidden>
 <input type="file" id="musicIn" accept="audio/*" hidden>
@@ -237,7 +237,7 @@ async function addFiles(files){
       if(f.type.startsWith('image/')){
         const img=new Image();img.src=url;await img.decode();
         S.res[id]={id,type:'image',file:f,url,img,w:img.naturalWidth,h:img.naturalHeight,dur:4,thumb:url,name:f.name};
-      }else if(f.type.startsWith('video/')){
+      }else if(f.type.startsWith('video/')||/\.(mp4|mov|mkv|webm|3gp|3gpp|avi|m4v|mts|m2ts|ts|flv|wmv|mpg|mpeg|hevc)$/i.test(f.name)){
         const p=await probeVideo(url);
         S.res[id]={id,type:'video',file:f,url,dur:p.dur,w:p.w,h:p.h,name:f.name};
         S.res[id].thumb=await thumbOf(p.v,Math.min(.1,p.dur/2));
