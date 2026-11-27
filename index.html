@@ -46,7 +46,7 @@ button:disabled{opacity:.3}
 #transport{display:flex;align-items:center;padding:6px 12px;gap:4px;border-top:1px solid var(--ln);background:var(--bg)}
 #tm{direction:ltr;unicode-bidi:isolate;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;color:var(--mt);font-size:12.5px;min-width:118px;letter-spacing:.02em}
 #tm b{color:var(--tx);font-weight:500}
-#play{width:44px;height:44px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;background:var(--tx);border-color:var(--tx);color:#0c0d0f}
+#play{width:44px;height:44px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border:0;color:var(--ac)}
 .ib{width:38px;height:38px;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:10px;color:var(--tx)}
 .ib:disabled{opacity:.25}
 #tlwrap{position:relative;overflow:hidden;flex:none;background:var(--bg);height:206px;border-top:1px solid var(--ln)}
@@ -179,8 +179,8 @@ logo:'<path d="M8 5v14l11-7z"/>',
 overlay:'<rect x="3" y="3" width="13" height="13" rx="2.5"/><rect x="8" y="8" width="13" height="13" rx="2.5" fill="currentColor" fill-opacity=".25"/>',
 left:'<path d="M15 5l-7 7 7 7"/>',right:'<path d="M9 5l7 7-7 7"/>'};
 const ic=(n,sz)=>'<svg viewBox="0 0 24 24" width="'+(sz||26)+'" height="'+(sz||26)+'" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+ICONS[n]+'</svg>';
-const icPlay='<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
-const icPause='<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
+const icPlay='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 5v14l11-7z"/></svg>';
+const icPause='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 5h3v14H8zM13 5h3v14h-3z"/></svg>';
 let _tt=0;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove('show'),3600)}
 const alert=toast;
 
