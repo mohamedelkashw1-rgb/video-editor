@@ -316,6 +316,35 @@ function filterStr(f,W){return`brightness(${f.b}) contrast(${f.c}) saturate(${f.
 function fadeFactor(c,lt){const d=cdur(c);let k=1;if(c.fadeIn>0&&lt<c.fadeIn)k=Math.min(k,lt/c.fadeIn);if(c.fadeOut>0&&d-lt<c.fadeOut)k=Math.min(k,(d-lt)/c.fadeOut);return clamp(k,0,1)}
 const ease=u=>u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
 let _kc=null,_kg=null;
+/* ===== AI person cutout (MediaPipe selfie segmenter, runs on-device) ===== */
+const AI_V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/',AI_M='https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
+let _ai=null,_aiP=null,_aiC={},_aiBusy=false,_aiExp=false,_as=null,_am=null;
+function aiLoad(){if(_ai)return Promise.resolve(_ai);if(_aiP)return _aiP;
+  _aiP=(async()=>{const V=await import(AI_V+'vision_bundle.mjs');const fs=await V.FilesetResolver.forVisionTasks(AI_V+'wasm');
+    const mk=d=>V.ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:AI_M,delegate:d},runningMode:'IMAGE',outputConfidenceMasks:true,outputCategoryMask:false});
+    try{_ai=await mk('GPU')}catch(e){_ai=await mk('CPU')}return _ai})();
+  _aiP.catch(e=>{_aiP=null;toast('AI model failed to load. Check the internet connection once.')});return _aiP}
+function aiRun(src){const sw=src.videoWidth||src.naturalWidth||src.width,sh=src.videoHeight||src.naturalHeight||src.height,k=Math.min(1,640/Math.max(sw,sh)),w=Math.max(2,Math.round(sw*k)),hh=Math.max(2,Math.round(sh*k));
+  if(!_as){_as=document.createElement('canvas');_am=document.createElement('canvas')}
+  _as.width=w;_as.height=hh;_as.getContext('2d').drawImage(src,0,0,w,hh);
+  const r=_ai.segment(_as),m=r.confidenceMasks[0],a=m.getAsFloat32Array(),mw=m.width,mh=m.height;
+  const cv2=document.createElement('canvas');cv2.width=mw;cv2.height=mh;const g=cv2.getContext('2d'),im=g.createImageData(mw,mh),d=im.data;
+  for(let i=0,j=0;i<a.length;i++,j+=4){const v=Math.min(1,Math.max(0,(a[i]-.3)/.4));d[j]=d[j+1]=d[j+2]=255;d[j+3]=v*255}
+  g.putImageData(im,0,0);r.confidenceMasks.forEach(x=>x.close());return cv2}
+async function aiPrep(c,src,lt){if(!_ai)await aiLoad();const st=c.id+':'+Math.round(lt*1000);if(_aiC[c.id]&&_aiC[c.id].st===st)return;_aiC[c.id]={st,mask:aiRun(src)}}
+function aiSource(src,lw,lh,c,lt){
+  const key=c.key,st=c.id+':'+Math.round(lt*1000);let e=_aiC[c.id];
+  if(!_ai){aiLoad().then(()=>render()).catch(()=>{});return src}
+  if(!(e&&e.st===st)&&!_aiExp&&!_aiBusy){_aiBusy=true;setTimeout(()=>{try{_aiC[c.id]={st,mask:aiRun(src)}}catch(x){}_aiBusy=false;render()},0)}
+  e=_aiC[c.id];if(!e)return src;
+  const k=Math.min(1,2200/Math.max(lw,lh)),w=Math.max(2,Math.round(lw*k)),hh=Math.max(2,Math.round(lh*k));
+  if(!_kc){_kc=document.createElement('canvas');_kg=_kc.getContext('2d',{willReadFrequently:true})}
+  if(_kc.width!==w||_kc.height!==hh){_kc.width=w;_kc.height=hh}
+  _kg.globalCompositeOperation='source-over';_kg.clearRect(0,0,w,hh);_kg.drawImage(src,0,0,w,hh);
+  _kg.globalCompositeOperation=key.inv?'destination-out':'destination-in';
+  _kg.filter=key.soft>0?'blur('+(key.soft*w/60).toFixed(1)+'px)':'none';_kg.drawImage(e.mask,0,0,w,hh);_kg.filter='none';_kg.globalCompositeOperation='source-over';
+  return _kc}
+
 function keySource(src,lw,lh,key){
   const k=Math.min(1,2200/Math.max(lw,lh)),w=Math.max(2,Math.round(lw*k)),hh=Math.max(2,Math.round(lh*k));
   if(!_kc){_kc=document.createElement('canvas');_kg=_kc.getContext('2d',{willReadFrequently:true})}
@@ -331,7 +360,7 @@ function drawClip(g,W,H,c,lt){
   if(r.type==='image')src=r.img;
   else if(c.rev){const rv=rvCache[rvKey(c)];if(!rv){ensureReverse(c,true).then(()=>render());return}const idx=clamp(Math.round((srcTime(c,lt)-c.srcIn)*rv.fps),0,rv.frames.length-1);src=rv.frames[idx]}
   else{const v=elOf(c.rid).v;if(v.readyState<2){v.addEventListener('loadeddata',()=>render(),{once:true});return}src=v}
-  if(c.key&&c.key.on)src=keySource(src,lw,lh,c.key);
+  if(c.key&&c.key.on)src=c.key.ai?aiSource(src,lw,lh,c,lt):keySource(src,lw,lh,c.key);
   const d=cdur(c),u=d>0?clamp(lt/d,0,1):0;
   let zoom=c.zoom,px=c.px,py=c.py,ang=0;
   if(c.kf&&c.kf.on){const e=ease(u),L=(p)=>p[0]+(p[1]-p[0])*e;zoom*=L(c.kf.z);px+=L(c.kf.x);py+=L(c.kf.y);ang=L(c.kf.r)*Math.PI/180}
@@ -637,7 +666,10 @@ function panelBg(p,c,r){
     h('button',{class:on&&k.color==='#00b140'?'on':'',onclick:()=>{c.key={on:true,color:'#00b140',tol:.3,soft:.12};commit()}},'Green screen'),
     h('button',{class:on&&k.color==='#0047ab'?'on':'',onclick:()=>{c.key={on:true,color:'#0047ab',tol:.3,soft:.12};commit()}},'Blue screen'),
     h('button',{class:on&&k.color==='#ffffff'?'on':'',onclick:()=>{c.key={on:true,color:'#ffffff',tol:.2,soft:.1};commit()}},'White'),
-    h('button',{class:on&&k.color==='#000000'?'on':'',onclick:()=>{c.key={on:true,color:'#000000',tol:.2,soft:.1};commit()}},'Black')));
+    h('button',{class:on&&!k.ai&&k.color==='#000000'?'on':'',onclick:()=>{c.key={on:true,color:'#000000',tol:.2,soft:.1};commit()}},'Black')));
+  if(!on||!k.ai){}
+  p.insertBefore(h('div',{class:'chips'},h('button',{class:on&&k.ai?'on':'',onclick:()=>{c.key={on:true,ai:true,inv:false,soft:.15,color:'#000000',tol:0};if(!_ai)toast('Loading the AI model (first time only, about 10 MB)...');commit();aiLoad().then(()=>{toast('AI cutout ready');render()}).catch(()=>{})}},'AI person cutout')),p.children[1]);
+  if(on&&k.ai){p.append(h('div',{class:'chips'},h('button',{class:k.inv?'on':'',onclick:()=>{k.inv=!k.inv;commit()}},'Invert (remove the person)')),slider('Edge softness',0,.6,.01,()=>k.soft,v=>k.soft=v,v=>Math.round(v*100)+'%'));p.append(h('div',{class:'note'},'Keeps the person and removes the rest. Works fully on your device. The model downloads once, then works offline.'));return}
   if(!on)return;
   const col=h('input',{type:'color',value:k.color});col.oninput=()=>{k.color=col.value;render()};col.onchange=()=>commit();
   p.append(h('div',{class:'row'},h('label',{},'Color'),col),slider('Strength',0,.9,.01,()=>k.tol,v=>k.tol=v,v=>Math.round(v*100)+'%'),slider('Softness',0,.5,.01,()=>k.soft,v=>k.soft=v,v=>Math.round(v*100)+'%'));
@@ -838,7 +870,7 @@ async function exportFast(o){
   const[W,H]=sizeFor(QUAL[o.q]),fps=o.fps,tot=total();
   const bitrate=Math.round(W*H*fps*o.bpp);const cfg=await pickVideoConfig(W,H,fps,bitrate);if(!cfg)throw new Error('NOCODEC');
   const prev=[cv.width,cv.height];cv.width=W;cv.height=H;S.exporting=true;S.cancel=false;
-  const cleanup=()=>{S.exporting=false;cv.width=prev[0];cv.height=prev[1];render();unbusy()};
+  const cleanup=()=>{S.exporting=false;_aiExp=false;cv.width=prev[0];cv.height=prev[1];render();unbusy()};
   try{
     busy('Preparing…',0);$('#busyCancel').onclick=()=>{S.cancel=true};
     for(const c of S.clips)if(c.rev&&!(await ensureReverse(c,true)))throw new Error('rev');
@@ -850,6 +882,7 @@ async function exportFast(o){
       if(S.cancel){venc.close();cleanup();return null}if(err)throw err;
       const t=Math.min(f/fps,tot-1e-4);S.T=t;const a=locate(t);
       if(a){const r=S.res[a.c.rid];if(r.type==='video'&&!a.c.rev){const v=elOf(a.c.rid).v;v.pause();const st=srcTime(a.c,a.lt);if(Math.abs(v.currentTime-st)>1/(fps*2)||v.readyState<2)await seekTo(v,st)}}
+      if(a&&a.c.key&&a.c.key.on&&a.c.key.ai){const r2=S.res[a.c.rid];_aiExp=true;await aiPrep(a.c,r2.type==='image'?r2.img:elOf(a.c.rid).v,a.lt)}
       drawFrame(ctx,W,H,t);
       const fr=new VideoFrame(cv,{timestamp:Math.round(f*1e6/fps),duration:Math.round(1e6/fps)});venc.encode(fr,{keyFrame:f%(fps*2)===0});fr.close();
       while(venc.encodeQueueSize>4)await sleep(1);
@@ -870,12 +903,12 @@ async function exportFast(o){
     if(!vdesc)throw new Error('Could not get video settings');
     busy('Finalizing…',.99);
     const blob=buildMP4({w:W,h:H,desc:vdesc,samples:vs,fps},A);
-    const secs=(performance.now()-t0)/1000;cleanup();return{blob,secs,W,H,fps,mb:blob.size/1048576,speed:tot/secs};
+    const secs=(performance.now()-t0)/1000;_aiExp=false;cleanup();return{blob,secs,W,H,fps,mb:blob.size/1048576,speed:tot/secs};
   }catch(e){cleanup();throw e}
 }
 async function exportRealtime(o){
   const[W,H]=sizeFor(QUAL[o.q]),fps=o.fps,tot=total();const prev=[cv.width,cv.height];cv.width=W;cv.height=H;
-  S.exporting=true;S.cancel=false;const cleanup=()=>{S.exporting=false;cv.width=prev[0];cv.height=prev[1];render();unbusy();master.connect(AC.destination)};
+  S.exporting=true;S.cancel=false;const cleanup=()=>{S.exporting=false;_aiExp=false;cv.width=prev[0];cv.height=prev[1];render();unbusy();master.connect(AC.destination)};
   try{
     for(const c of S.clips)if(c.rev&&!(await ensureReverse(c,true)))throw new Error('rev');
     const sd=AC.createMediaStreamDestination();master.connect(sd);master.disconnect(AC.destination);
