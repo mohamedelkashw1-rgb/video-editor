@@ -291,22 +291,44 @@ async function audioBufferOf(rid){
   try{const ab=await S.res[rid].file.arrayBuffer();abufCache[rid]=await AC.decodeAudioData(ab)}catch(e){abufCache[rid]=null}
   return abufCache[rid];
 }
+async function grabFast(v,t0,len,fps,n,tw,th,quiet){
+  if(!('requestVideoFrameCallback' in v))return null;
+  const wasMuted=v.muted;v.muted=true;
+  try{await seekTo(v,t0);
+    const fr=new Array(n).fill(null);let got=0,done=false;
+    await new Promise(res=>{let stall=null;
+      const fin=()=>{if(done)return;done=true;clearTimeout(stall);v.pause();res()};
+      const arm=()=>{clearTimeout(stall);stall=setTimeout(fin,4000)};
+      const cb=(now,md)=>{if(done)return;arm();const idx=Math.round((md.mediaTime-t0)*fps);
+        if(idx>=0&&idx<n&&!fr[idx]){fr[idx]=createImageBitmap(v,{resizeWidth:tw,resizeHeight:th,resizeQuality:'low'});got++}
+        if(!quiet)busy('Preparing reverse…',Math.min(.95,(md.mediaTime-t0)/len));
+        if(md.mediaTime>=t0+len-1/fps||v.ended)return fin();
+        v.requestVideoFrameCallback(cb)};
+      v.playbackRate=len>60?2:3;v.requestVideoFrameCallback(cb);arm();v.play().catch(fin)});
+    v.playbackRate=1;
+    if(got<n*.5)return null;
+    const out=await Promise.all(fr.map(x=>x||null));
+    let prev=out.find(x=>x);for(let i=0;i<n;i++){if(out[i])prev=out[i];else out[i]=prev}
+    return out}
+  catch(e){return null}
+  finally{v.muted=wasMuted;v.playbackRate=1}}
 async function ensureReverse(c,quiet){
   const r=S.res[c.rid];if(r.type!=='video'||!c.rev)return true;
   const k=rvKey(c);if(rvCache[k])return true;
   const len=c.srcOut-c.srcIn;
   const mem=navigator.deviceMemory||4,B=mem>=8?3e9:mem>=4?1.2e9:5e8,LM=mem>=8?300:mem>=4?150:90;
-  const fps=len<=30?30:24,n=Math.max(1,Math.round(len*fps)),asp=r.h/r.w;
-  let tw=Math.min(r.w,len<=15?1920:len<=60?1280:854);
+  const fps=len<=20?30:24,n=Math.max(1,Math.round(len*fps)),asp=r.h/r.w;
+  let tw=Math.min(r.w,len<=30?1280:len<=90?960:720);
   while(n*tw*Math.round(tw*asp)*4>B&&tw>320)tw=Math.floor(tw*.92/2)*2;
   const th=Math.round(tw*asp);
   if(len>LM||n*tw*th*4>B){const mx=Math.min(LM,Math.floor(B/(320*Math.round(320*asp)*4)/fps));alert('Reverse works up to about '+mx+' s on this device. Trim the clip first.');return false}
-  const v=elOf(c.rid).v;v.pause();const frames=[];
-  for(let i=0;i<n;i++){
-    if(!quiet)busy('Preparing reverse…',i/n);
-    await seekTo(v,c.srcIn+i/fps);
-    frames.push(await createImageBitmap(v,{resizeWidth:tw,resizeHeight:th,resizeQuality:'low'}));
-  }
+  const v=elOf(c.rid).v;v.pause();let frames=await grabFast(v,c.srcIn,len,fps,n,tw,th,quiet);
+  if(!frames){frames=[];
+    for(let i=0;i<n;i++){
+      if(!quiet)busy('Preparing reverse…',i/n);
+      await seekTo(v,c.srcIn+i/fps);
+      frames.push(await createImageBitmap(v,{resizeWidth:tw,resizeHeight:th,resizeQuality:'low'}));
+    }}
   let abuf=null;const full=await audioBufferOf(c.rid);
   if(full){const sr=full.sampleRate,s=Math.floor(c.srcIn*sr),e=Math.min(full.length,Math.floor(c.srcOut*sr));abuf=AC.createBuffer(full.numberOfChannels,Math.max(1,e-s),sr);
     for(let ch=0;ch<full.numberOfChannels;ch++){const src=full.getChannelData(ch).subarray(s,e),dst=abuf.getChannelData(ch);for(let i=0;i<src.length;i++)dst[i]=src[src.length-1-i]}}
