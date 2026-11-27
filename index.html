@@ -279,9 +279,12 @@ async function ensureReverse(c,quiet){
   const r=S.res[c.rid];if(r.type!=='video'||!c.rev)return true;
   const k=rvKey(c);if(rvCache[k])return true;
   const len=c.srcOut-c.srcIn;
-  if(len>25){alert('Reverse works on clips up to 25 s for now. Trim the clip first.');return false}
-  const fps=len<=8?30:24,n=Math.max(1,Math.round(len*fps));
-  const tw=Math.min(r.w,len<=8?1280:854),th=Math.round(r.h*tw/r.w);
+  const mem=navigator.deviceMemory||4,B=mem>=8?1.2e9:mem>=4?7e8:4e8;
+  const fps=len<=8?30:24,n=Math.max(1,Math.round(len*fps)),asp=r.h/r.w;
+  let tw=Math.min(r.w,len<=8?1280:854);
+  while(n*tw*Math.round(tw*asp)*4>B&&tw>320)tw=Math.floor(tw*.92/2)*2;
+  const th=Math.round(tw*asp);
+  if(len>120||n*tw*th*4>B){const mx=Math.min(120,Math.floor(B/(320*Math.round(320*asp)*4)/fps));alert('Reverse works up to about '+mx+' s on this device. Trim the clip first.');return false}
   const v=elOf(c.rid).v;v.pause();const frames=[];
   for(let i=0;i<n;i++){
     if(!quiet)busy('Preparing reverse…',i/n);
