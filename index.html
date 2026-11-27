@@ -72,11 +72,11 @@ button:disabled{opacity:.3}
 .blk.txt{background:#2d3036;color:#e8e8e6;font-size:11px;padding:3px 8px}
 .blk.mus{background:#2a2f2d;color:#e8e8e6;font-size:11px;padding:3px 8px}
 .blk.ov{border-radius:5px}
+.vplus{position:absolute;top:13px;width:30px;height:30px;padding:0;border-radius:8px;background:var(--p3);border:1px solid var(--ln);color:var(--tx);display:flex;align-items:center;justify-content:center}
 .addb{position:absolute;top:0;height:100%;border-radius:6px;display:flex;align-items:center;justify-content:center;padding:0}
 button.addb.bar{width:auto;gap:6px;padding:0 10px;font-size:11.5px;font-weight:500;color:var(--mt);justify-content:flex-start;background:transparent;border:1px dashed #3a3d44}
 #plusc{position:absolute;left:0;top:0;bottom:0;width:0;z-index:6}
 #plusc .tile{position:absolute;left:10px;width:26px;height:26px;padding:0;border-radius:7px;background:transparent;border:0;color:var(--mt);display:flex;align-items:center;justify-content:center}
-#pV{position:absolute;right:10px;top:42px;width:38px;height:38px;padding:0;border-radius:10px;background:var(--tx);border-color:var(--tx);color:#0c0d0f;z-index:6;display:flex;align-items:center;justify-content:center}
 #sheet{background:var(--p);border-top:1px solid var(--ln);max-height:32vh;display:flex;flex-direction:column}
 #sheet .sh{display:flex;align-items:center;justify-content:space-between;padding:8px 14px 0}
 #sheet .sh b{font-size:11.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--mt)}
@@ -127,7 +127,7 @@ input[type=color]{padding:2px;height:36px;width:50px}
     <div class="sp"></div>
     <button class="ib" id="zout"></button><button class="ib" id="zin"></button>
   </div>
-  <div id="tlwrap"><div id="tl"><div id="tlInner"></div></div><div id="plusc"><button class="tile" id="pM" style="top:44px"></button><button class="tile" id="pO" style="top:91px"></button><button class="tile" id="pA" style="top:121px"></button><button class="tile" id="pT" style="top:151px"></button></div><button id="pV"></button><div id="phc"></div></div>
+  <div id="tlwrap"><div id="tl"><div id="tlInner"></div></div><div id="plusc"><button class="tile" id="pM" style="top:44px"></button><button class="tile" id="pO" style="top:91px"></button><button class="tile" id="pA" style="top:121px"></button><button class="tile" id="pT" style="top:151px"></button></div><div id="phc"></div></div>
   <div id="sheet" hidden><div class="sh"><b id="shT"></b><button class="ib" id="shX"></button></div><div class="sb" id="shB"></div></div>
   <div id="tools"></div>
 </div>
@@ -215,6 +215,7 @@ function unbusy(){$('#busy').hidden=true;$('#busyCancel').onclick=null}
 async function probeVideo(url){return new Promise((res,rej)=>{const v=document.createElement('video');v.preload='metadata';v.muted=true;v.playsInline=true;v.src=url;v.onloadedmetadata=()=>res({v,dur:v.duration,w:v.videoWidth,h:v.videoHeight});v.onerror=()=>rej(new Error('Could not read file'))})}
 async function thumbOf(v,t){return new Promise(res=>{const f=()=>{v.removeEventListener('seeked',f);try{const c=document.createElement('canvas');c.width=96;c.height=Math.max(1,Math.round(96*v.videoHeight/v.videoWidth));c.getContext('2d').drawImage(v,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.6))}catch(e){res('')}};v.addEventListener('seeked',f);v.currentTime=Math.min(t,Math.max(0,v.duration-.05));setTimeout(()=>res(''),2500)})}
 async function addFiles(files){
+  const before=S.clips.length;
   busy('Importing…',0);let i=0;
   for(const f of files){
     try{
@@ -233,6 +234,7 @@ async function addFiles(files){
   }
   unbusy();
   if(S.clips.length===1&&files.length){const r=S.res[S.clips[0].rid];const a=r.w/r.h;S.ratio=a>1.9?'21:9':a>1.2?'16:9':a>.9?'1:1':a>.65?'4:5':'9:16'}
+  if(S.insAt0){const added=S.clips.splice(before);S.clips.unshift(...added);S.insAt0=false}
   setCanvas(1280);commit();
 }
 async function addOverlays(files){
@@ -425,6 +427,7 @@ function drawTracks(){
     b.addEventListener('click',()=>{S.selId=c.id;seekT(clipStart(c)+.001);drawTracks();renderTools();if(S.panel)renderSheet()});
     if(isSel){b.append(trimHandle(c,'l'),trimHandle(c,'r'))}
     tv.append(b);a+=d}
+  tv.append(h('button',{class:'vplus',style:'left:'+(hf-38)+'px',onclick:()=>{S.insAt0=true;$('#vidIn').click()},html:ic('plus',16)}),h('button',{class:'vplus',style:'left:'+(hf+a*S.pps+8)+'px',onclick:()=>{S.insAt0=false;$('#vidIn').click()},html:ic('plus',16)}));
   inner.append(tv);
   const tt=h('div',{class:'trk',style:'top:'+TRK.t+'px;height:26px'});
   for(const t of S.texts){const b=h('div',{class:'blk txt'+(t.id===S.selText?' sel':''),style:'left:'+(hf+t.start*S.pps)+'px;width:'+Math.max(20,t.dur*S.pps-2)+'px;line-height:20px;white-space:nowrap'},t.text.slice(0,20));b.addEventListener('click',()=>{S.selText=t.id;S.selOv=null;S.panel='text';refresh()});tt.append(b)}
@@ -480,7 +483,7 @@ $('#zout').onclick=()=>{S.pps=Math.max(.4,S.pps/1.4);drawTracks();ui()};
 $('#emptyVid').onclick=()=>$('#vidIn').click();
 $('#emptyImg').onclick=()=>$('#imgIn').click();
 for(const id of['vidIn','imgIn'])$('#'+id).onchange=async e=>{const f=[...e.target.files];e.target.value='';if(f.length)await addFiles(f)};
-$('#pV').innerHTML=ic('plus',22);$('#pO').innerHTML=ic('photo',16);$('#pA').innerHTML=ic('music',16);$('#pT').innerHTML=ic('text',16);$('#pT').onclick=addText;$('#pM').innerHTML=ic('volume',16);$('#pM').onclick=()=>{if(!S.clips.length)return;const any=S.clips.some(c=>c.vol>0);S.clips.forEach(c=>c.vol=any?0:1);toast(any?'Original sound muted':'Original sound on');commit()};$('#pV').onclick=()=>$('#vidIn').click();$('#pO').onclick=()=>$('#ovIn').click();$('#pA').onclick=()=>$('#musicIn').click();
+$('#pO').innerHTML=ic('photo',16);$('#pA').innerHTML=ic('music',16);$('#pT').innerHTML=ic('text',16);$('#pT').onclick=addText;$('#pM').innerHTML=ic('volume',16);$('#pM').onclick=()=>{if(!S.clips.length)return;const any=S.clips.some(c=>c.vol>0);S.clips.forEach(c=>c.vol=any?0:1);toast(any?'Original sound muted':'Original sound on');commit()};$('#pO').onclick=()=>$('#ovIn').click();$('#pA').onclick=()=>$('#musicIn').click();
 (function(){const tl=$('#tl');let d0=0,p0=0;
 const dist=e=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
 tl.addEventListener('touchstart',e=>{if(e.touches.length===2){d0=dist(e)||1;p0=S.pps;S.pinch=true;if(S.playing)pause()}},{passive:true});
