@@ -81,6 +81,7 @@ button:disabled{opacity:.3}
 .addb{position:absolute;top:0;height:100%;border-radius:6px;display:flex;align-items:center;justify-content:center;padding:0}
 button.addb.bar{width:auto;gap:6px;padding:0 10px;font-size:11.5px;font-weight:500;color:var(--mt);justify-content:flex-start;background:transparent;border:1px dashed #3a3d44}
 #plusc{position:absolute;left:0;top:0;bottom:0;width:0;z-index:6}
+#pM{position:relative}#pM.muted{color:var(--tx)}#pM.muted::after{content:'';position:absolute;left:4px;right:4px;top:50%;height:2px;background:currentColor;border-radius:2px;transform:rotate(-45deg);box-shadow:0 0 0 1.5px var(--bg,#0e0f11)}
 #plusc .tile{position:absolute;left:10px;width:26px;height:26px;padding:0;border-radius:7px;background:transparent;border:0;color:var(--mt);display:flex;align-items:center;justify-content:center}
 #sheet{background:var(--p);border-top:1px solid var(--ln);max-height:32vh;display:flex;flex-direction:column}
 #sheet .sh{display:flex;align-items:center;justify-content:space-between;padding:8px 14px 0}
@@ -481,7 +482,7 @@ function refresh(){
   if(!S.selId||!clipById(S.selId)){const a=locate(S.T);S.selId=a?a.c.id:null}
   $('#empty').hidden=S.clips.length>0;
   drawTracks();ui();render();renderTools();renderSheet();
-  refreshRatio();$('#undo').disabled=!S.undo.length;$('#redo').disabled=!S.redo.length;
+  refreshRatio();$('#pM').classList.toggle('muted',S.clips.length>0&&S.clips.every(c=>c.vol<=0));$('#undo').disabled=!S.undo.length;$('#redo').disabled=!S.redo.length;
 }
 $('#play').onclick=()=>S.playing?pause():play();
 $('#zin').onclick=()=>{S.pps=Math.min(300,S.pps*1.4);drawTracks();ui()};
