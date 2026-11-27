@@ -46,6 +46,7 @@ button:disabled{opacity:.3}
 #tm{direction:ltr;unicode-bidi:isolate;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;color:var(--mt);font-size:12.5px;min-width:0;letter-spacing:.02em}
 #tm b{color:var(--tx);font-weight:500}
 #play{width:44px;height:44px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border:0;color:var(--ac)}
+.ib.sm{width:30px;height:30px}.ib.sm svg{width:19px;height:19px}
 .ib{width:38px;height:38px;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:10px;color:var(--tx)}
 .ib:disabled{opacity:.25}
 #tlwrap{position:relative;overflow:hidden;flex:none;background:var(--bg);height:206px;border-top:1px solid var(--ln)}
@@ -129,8 +130,8 @@ input[type=color]{padding:2px;height:36px;width:50px}
     <div id="busy" hidden><div id="busyMsg"></div><div class="bar"><i id="busyBar"></i></div><button id="busyCancel">Cancel</button></div>
   </div>
   <div id="transport">
-    <span id="tm"></span><button class="ib" id="undo"></button><button class="ib" id="redo"></button><div class="sp"></div>
-    <button id="play"></button>
+    <span id="tm"></span><div class="sp"></div>
+    <button class="ib sm" id="undo"></button><button id="play"></button><button class="ib sm" id="redo"></button>
     <div class="sp"></div>
     <button class="ib" id="zout"></button><button class="ib" id="zin"></button>
   </div>
