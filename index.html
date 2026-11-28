@@ -135,7 +135,7 @@ button:disabled{opacity:.3}
 button.addb.bar{width:auto;gap:6px;padding:0 10px;font-size:11.5px;font-weight:500;color:var(--mt);justify-content:flex-start;background:transparent;border:1px dashed #3a3d44}
 #plusc{position:absolute;left:0;top:0;bottom:0;width:0;z-index:6}
 #pM{position:relative}#pM.muted{color:var(--tx)}#pM.muted::after{content:'';position:absolute;left:4px;right:4px;top:50%;height:2px;background:currentColor;border-radius:2px;transform:rotate(-45deg);box-shadow:0 0 0 1.5px var(--bg,#0e0f11)}
-#plusc .tile{position:absolute;left:5px;width:24px;height:24px;padding:0;border-radius:7px;background:transparent;border:0;color:var(--mt);display:flex;align-items:center;justify-content:center}
+#tlInner .tile{z-index:5;position:absolute;cursor:pointer}#plusc .tile,#tlInner .tile{position:absolute;left:5px;width:24px;height:24px;padding:0;border-radius:7px;background:transparent;border:0;color:var(--mt);display:flex;align-items:center;justify-content:center}
 #sheet{background:var(--p);border-top:1px solid var(--ln);max-height:32vh;display:flex;flex-direction:column}
 #sheet .sh{display:flex;align-items:center;justify-content:space-between;padding:8px 14px 0}
 #sheet .sh b{font-size:11.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--mt)}
@@ -584,6 +584,7 @@ $('#redo').onclick=()=>{if(!S.redo.length)return;pause();S.undo.push(S.last);res
 /* ============ Timeline ============ */
 const TRK={ruler:0,v:42,o:104,m:134,t:164};
 function half(){return $('#tl').clientWidth/2}
+const TT={pM:$('#pM'),pO:$('#pO'),pA:$('#pA'),pT:$('#pT')};
 function drawTracks(){
   const tl=$('#tl'),inner=$('#tlInner'),hf=half(),tot=total();
   inner.style.width=(tl.clientWidth+tot*S.pps)+'px';inner.innerHTML='';
@@ -616,6 +617,7 @@ function drawTracks(){
     for(const bt of S.beats)tm.append(h('i',{style:'position:absolute;top:0;bottom:0;width:1px;background:#fff7;left:'+(hf+bt*S.pps)+'px'}))}
   if(!S.music)tm.append(h('button',{class:'addb bar',style:'left:'+hf+'px;width:230px',onclick:()=>$('#musicIn').click(),html:ic('plus',14)+'<span>Add audio</span>'}));
   inner.append(tm);
+  [['pM',TRK.v+14,hf-76],['pO',TRK.o+1,hf-34],['pA',TRK.m+1,hf-34],['pT',TRK.t+1,hf-34]].forEach(([k,y,x])=>{const e=TT[k];e.style.top=y+'px';e.style.left=x+'px';inner.append(e)});
 }
 function trimHandle(c,side){
   const hd=h('div',{class:'hd '+side});
@@ -648,7 +650,7 @@ function refresh(){
   if(!S.selId||!clipById(S.selId)){const a=locate(S.T);S.selId=a?a.c.id:null}
   $('#empty').hidden=S.clips.length>0;
   drawTracks();ui();render();renderTools();renderSheet();
-  refreshRatio();$('#pM').classList.toggle('muted',S.clips.length>0&&S.clips.every(c=>c.vol<=0));$('#undo').disabled=!S.undo.length;$('#redo').disabled=!S.redo.length;
+  refreshRatio();TT.pM.classList.toggle('muted',S.clips.length>0&&S.clips.every(c=>c.vol<=0));$('#undo').disabled=!S.undo.length;$('#redo').disabled=!S.redo.length;
 }
 $('#play').onclick=()=>S.playing?pause():play();
 $('#zin').onclick=()=>{S.pps=Math.min(300,S.pps*1.4);drawTracks();ui()};
@@ -662,7 +664,7 @@ $('#emptyVid').onclick=()=>$('#vidIn').click();
  if(/[?&]edit/.test(location.search))hide()}
 $('#emptyImg').onclick=()=>$('#imgIn').click();
 for(const id of['vidIn','imgIn'])$('#'+id).onchange=async e=>{const f=[...e.target.files];e.target.value='';if(f.length)await addFiles(f)};
-$('#pO').innerHTML=ic('photo',16);$('#pA').innerHTML=ic('music',16);$('#pT').innerHTML=ic('text',16);$('#pT').onclick=addText;$('#pM').innerHTML=ic('volume',16);$('#pM').onclick=()=>{if(!S.clips.length)return;const any=S.clips.some(c=>c.vol>0);S.clips.forEach(c=>c.vol=any?0:1);toast(any?'Original sound muted':'Original sound on');commit()};$('#pO').onclick=()=>$('#ovIn').click();$('#pA').onclick=()=>$('#musicIn').click();
+TT.pO.innerHTML=ic('photo',16);TT.pA.innerHTML=ic('music',16);TT.pT.innerHTML=ic('text',16);TT.pT.onclick=addText;TT.pM.innerHTML=ic('volume',16);TT.pM.onclick=()=>{if(!S.clips.length)return;const any=S.clips.some(c=>c.vol>0);S.clips.forEach(c=>c.vol=any?0:1);toast(any?'Original sound muted':'Original sound on');commit()};TT.pO.onclick=()=>$('#ovIn').click();TT.pA.onclick=()=>$('#musicIn').click();
 (function(){const tl=$('#tl');const P=new Map();let d0=0,p0=0,pan=null;
 const cap=id=>{try{tl.setPointerCapture(id)}catch(_){}};
 const dist=()=>{const a=[...P.values()];return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)};
