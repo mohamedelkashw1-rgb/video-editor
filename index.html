@@ -1081,7 +1081,7 @@ function openExport(){
     const ext=res.webm?'webm':'mp4',name='Cutora_'+res.H+'p.'+ext,url=URL.createObjectURL(res.blob);
     b.innerHTML='';b.append(h('h3',{style:'margin:0 0 6px;font-size:18px'},'Export complete'),h('div',{class:'note'},res.W+'x'+res.H+'  -  '+res.fps+' fps  -  '+res.mb.toFixed(1)+' MB  -  took '+res.secs.toFixed(1)+' s ('+res.speed.toFixed(1)+'x real time)'),
       h('video',{src:url,controls:true,style:'width:100%;max-height:40vh;background:#000;border-radius:10px',playsinline:true}),
-      h('div',{class:'row'},h('a',{href:url,download:name,style:'flex:1;text-decoration:none'},h('button',{class:'pri',style:'width:100%;padding:13px'},'Save')),navigator.canShare&&navigator.canShare({files:[new File([res.blob],name,{type:res.blob.type})]})?h('button',{onclick:()=>navigator.share({files:[new File([res.blob],name,{type:res.blob.type})]})},'Share'):null,h('button',{onclick:()=>$('#expSheet').hidden=true},'Close')));
+      h('div',{class:'row'},h('a',{href:url,download:name,style:'flex:1;text-decoration:none'},h('button',{class:'pri',style:'width:100%;padding:13px'},'Save')),h('button',{class:'pri',style:'flex:1;padding:13px',onclick:async()=>{const f=new File([res.blob],name,{type:res.blob.type});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Cutora video'})}catch(e){if(e&&e.name!=='AbortError')toast('Share failed. Use Save, then upload from the YouTube app')}}else toast('Sharing is not supported here. Tap Save, then upload from the YouTube app')}},'Share to YouTube / apps'),h('button',{onclick:()=>$('#expSheet').hidden=true},'Close')));
     $('#expSheet').hidden=false;window.__lastExport=res;
   }
   draw();$('#expSheet').hidden=false;
