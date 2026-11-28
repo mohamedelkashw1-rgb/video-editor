@@ -70,6 +70,7 @@ button:disabled{opacity:.3}
 #home button:active{transform:scale(.97)}
 #home .hrow button{transition:transform .15s,border-color .15s,background .15s}#home .hrow button:hover{border-color:#f0b44c80;background:var(--p2)}
 .pc{transition:transform .15s,border-color .15s}.pc:active{transform:scale(.98)}.pc:hover{border-color:#f0b44c66}
+@media (max-width:470px){header .logo b{display:none}}
 @media (prefers-reduced-motion:reduce){#home *{animation:none!important}}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--mt);background:#08090a}
 #empty .hero{width:56px;height:56px;border-radius:16px;border:1px solid var(--ln);background:var(--p);display:flex;align-items:center;justify-content:center}
@@ -175,7 +176,7 @@ input[type=color]{padding:2px;height:36px;width:50px}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="cuS1" color-interpolation-filters="sRGB"><feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -0.4 0 -0.4 2.6 -0.4 0 -0.4 0"/></filter><filter id="cuS2" color-interpolation-filters="sRGB"><feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -0.8 0 -0.8 4.2 -0.8 0 -0.8 0"/></filter></svg>
 <div id="app">
   <header>
-    <div class="logo"><span class="mk" id="mk"></span><b>Cut<i>ora</i></b></div><div class="sp"></div>
+    <button id="hHome" class="ib" aria-label="Home"></button><div class="logo"><span class="mk" id="mk"></span><b>Cut<i>ora</i></b></div><div class="sp"></div>
     <button id="ratioBtn"></button><div id="ratioMenu" hidden></div><button id="btnExport" class="pri"></button>
   </header>
   <div id="stage">
@@ -207,6 +208,7 @@ video:'<rect x="3" y="5" width="14" height="14" rx="2.5"/><path d="M17 10l4-2.5v
 photo:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.7"/><path d="M3 17l5-4 4 3 3-2 6 4"/>',
 split:'<circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8 7.6L20 18M8 16.4L20 6"/>',
 face:'<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.5c1 1.6 2.2 2.3 3.5 2.3s2.5-.7 3.5-2.3"/><path d="M9 10h.01M15 10h.01"/>',
+home:'<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>',
 freeze:'<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>',
 snap:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>',
 duplicate:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/>',
@@ -649,7 +651,7 @@ $('#emptyVid').onclick=()=>$('#vidIn').click();
 {const H=$('#home'),hide=()=>{H.hidden=true},show=()=>{$('#hCont').hidden=!S.clips.length;H.hidden=false;renderProjects()};renderProjects();
  $('#hNew').onclick=()=>{if(S.clips.length)location.href=location.pathname+'?edit';else hide()};$('#hVid').onclick=()=>$('#vidIn').click();$('#hImg').onclick=()=>$('#imgIn').click();$('#hCont').onclick=hide;
  $('#vidIn').addEventListener('change',()=>{if($('#vidIn').files&&$('#vidIn').files.length)hide()});$('#imgIn').addEventListener('change',()=>{if($('#imgIn').files&&$('#imgIn').files.length)hide()});
- $('.logo').onclick=async()=>{clearTimeout(PJ.tm);await saveProject();show()};$('.logo').style.cursor='pointer';
+ const goHome=async()=>{pause();clearTimeout(PJ.tm);await saveProject();show()};$('.logo').onclick=goHome;$('#hHome').onclick=goHome;$('#hHome').innerHTML=ic('home',20);$('.logo').style.cursor='pointer';
  $('#hNew').innerHTML=ic('plus',26)+'New project';$('#hVid').innerHTML=ic('video',28)+'Edit a video';$('#hImg').innerHTML=ic('photo',28)+'Photo slideshow';$('#hCont').textContent='Continue current project';$('#hmk').innerHTML=ic('logo',22).replace('stroke="currentColor"','stroke="#17120a" fill="#17120a"');
  if(/[?&]edit/.test(location.search))hide()}
 $('#emptyImg').onclick=()=>$('#imgIn').click();
