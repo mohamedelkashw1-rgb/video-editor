@@ -606,7 +606,7 @@ function drawTracks(){
   inner.append(tv);
   const tt=h('div',{class:'trk',style:'top:'+TRK.t+'px;height:26px'});
   for(const t of S.texts){const b=h('div',{class:'blk txt'+(t.id===S.selText?' sel':''),style:'left:'+(hf+t.start*S.pps)+'px;width:'+Math.max(20,t.dur*S.pps-2)+'px;line-height:20px;white-space:nowrap'},t.text.slice(0,20));b.addEventListener('click',()=>{S.selText=t.id;S.selOv=null;S.panel='text';refresh()});tt.append(b)}
-  {let te=0;for(const t of S.texts)te=Math.max(te,t.start+t.dur);tt.append(h('button',{class:'addb bar',style:'left:'+(hf+(S.texts.length?te*S.pps+8:0))+'px;width:'+(S.texts.length?110:230)+'px',onclick:addText,html:ic('plus',14)+'<span>Add text</span>'}))}
+  {let te=0;for(const t of S.texts)te=Math.max(te,t.start+t.dur);tt.append(h('button',{class:'addb bar',style:'left:'+(hf+(S.texts.length?te*S.pps+8:0))+'px;width:'+34+'px',onclick:addText,html:ic('plus',14)}))}
   inner.append(tt);
   const to=h('div',{class:'trk',style:'top:'+TRK.o+'px;height:26px'});let oe=0;
   for(const o of S.ovs){const r=S.res[o.rid];oe=Math.max(oe,o.start+o.dur);
@@ -629,12 +629,12 @@ function drawTracks(){
         const up=()=>{b.removeEventListener('pointermove',mv);b.removeEventListener('pointerup',up);b.removeEventListener('pointercancel',up);if(mvd){b._moved=true;commit()}};
         b.addEventListener('pointermove',mv);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up)})}
     to.append(b)}
-  to.append(h('button',{class:'addb bar',style:'left:'+(hf+(S.ovs.length?oe*S.pps+8:0))+'px;width:'+(S.ovs.length?110:230)+'px',onclick:()=>$('#ovIn').click(),html:ic('plus',14)+'<span>Add photo / video</span>'}));
+  to.append(h('button',{class:'addb bar',style:'left:'+(hf+(S.ovs.length?oe*S.pps+8:0))+'px;width:'+34+'px',onclick:()=>$('#ovIn').click(),html:ic('plus',14)}));
   inner.append(to);
   const tm=h('div',{class:'trk',style:'top:'+TRK.m+'px;height:26px'});
   if(S.music){const r=S.res[S.music.rid];const b=h('div',{class:'blk mus',style:'left:'+(hf+S.music.start*S.pps)+'px;width:'+Math.max(20,(r.dur||tot)*S.pps)+'px;line-height:20px;white-space:nowrap;overflow:hidden'},'♪ '+r.name.slice(0,22));b.addEventListener('click',()=>{S.panel='music';refresh()});tm.append(b);
     for(const bt of S.beats)tm.append(h('i',{style:'position:absolute;top:0;bottom:0;width:1px;background:#fff7;left:'+(hf+bt*S.pps)+'px'}))}
-  if(!S.music)tm.append(h('button',{class:'addb bar',style:'left:'+hf+'px;width:230px',onclick:()=>$('#musicIn').click(),html:ic('plus',14)+'<span>Add audio</span>'}));
+  if(!S.music)tm.append(h('button',{class:'addb bar',style:'left:'+hf+'px;width:34px',onclick:()=>$('#musicIn').click(),html:ic('plus',14)}));
   inner.append(tm);
   [['pM',TRK.v+14,hf-76],['pO',TRK.o+1,hf-34],['pA',TRK.m+1,hf-34],['pT',TRK.t+1,hf-34]].forEach(([k,y,x])=>{const e=TT[k];e.style.top=y+'px';e.style.left=x+'px';inner.append(e)});
 }
