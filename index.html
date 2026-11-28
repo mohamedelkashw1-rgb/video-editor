@@ -176,6 +176,7 @@ const ICONS={
 video:'<rect x="3" y="5" width="14" height="14" rx="2.5"/><path d="M17 10l4-2.5v9L17 14"/>',
 photo:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.7"/><path d="M3 17l5-4 4 3 3-2 6 4"/>',
 split:'<circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8 7.6L20 18M8 16.4L20 6"/>',
+face:'<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.5c1 1.6 2.2 2.3 3.5 2.3s2.5-.7 3.5-2.3"/><path d="M9 10h.01M15 10h.01"/>',
 freeze:'<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>',
 snap:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>',
 duplicate:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/>',
@@ -424,7 +425,7 @@ function drawClip(g,W,H,c,lt){
   g.save();if(wipe<1){g.beginPath();g.rect(0,0,W*wipe,H);g.clip()}
   g.globalAlpha=fadeFactor(c,lt)*ta;
   g.translate(W/2+px*W+tx,H/2+py*H+ty);g.rotate(rot*Math.PI/2+ang+tro);g.scale(c.flipH?-1:1,c.flipV?-1:1);g.scale(zoom*base*ts,zoom*base*ts);
-  g.filter=filterStr(c.f,W)+(c.sharp?' url(#cuS'+c.sharp+')':'')+(tb>0?` blur(${(tb*W/1000).toFixed(1)}px)`:'');g.drawImage(src,-lw/2,-lh/2,lw,lh);g.restore();g.filter='none';
+  g.filter=filterStr(c.f,W)+(c.sharp?' url(#cuS'+c.sharp+')':'')+(tb>0?` blur(${(tb*W/1000).toFixed(1)}px)`:'');g.drawImage(src,-lw/2,-lh/2,lw,lh);if(c.fc&&c.fc.on)drawFaces(g,src,lw,lh,c,lt);g.restore();g.filter='none';
 }
 function drawTexts(g,W,H,T){
   for(const t of S.texts){if(T<t.start||T>=t.start+t.dur||!t.text)continue;
@@ -668,6 +669,7 @@ const TOOLS=[
  ['tr','transition','Transition','panel',1],
  ['filter','filter','Filter','panel',1],
  ['bg','bgremove','Remove BG','panel',1],
+ ['face','face','Face Cover','panel',1],
  ['fade','fade','Fade','panel',1],
  ['tf','transform','Transform','panel',1],
  ['rot','rotate','Rotate',needC(c=>{c.rot=(c.rot+1)%4;commit()}),1],
@@ -706,7 +708,7 @@ function slider(label,min,max,step,get,set,show){
   return h('div',{class:'row'},h('label',{},label),inp,v);
 }
 const chips=(items,cur,fn)=>h('div',{class:'chips'},items.map(([k,l])=>h('button',{class:cur===k?'on':'',onclick:()=>fn(k)},l)));
-const TITLES={ov:'Overlay',kf:'Animate',tr:'Transition',bg:'Remove Background',stk:'Stickers',speed:'Speed',vol:'Volume',tf:'Transform',filter:'Filter',fade:'Fade',text:'Text',music:'Music',ai:'AI Tools',canvas:'Canvas'};
+const TITLES={face:'Face Cover',ov:'Overlay',kf:'Animate',tr:'Transition',bg:'Remove Background',stk:'Stickers',speed:'Speed',vol:'Volume',tf:'Transform',filter:'Filter',fade:'Fade',text:'Text',music:'Music',ai:'AI Tools',canvas:'Canvas'};
 function renderSheet(){
   const sh=$('#sheet');if(!S.panel){sh.hidden=true;return}
   sh.hidden=false;$('#shT').textContent=TITLES[S.panel]||'';const p=$('#shB');const st=p.scrollTop;p.innerHTML='';
@@ -720,6 +722,7 @@ function renderSheet(){
   if(t==='text'){panelText(p);return}
   if(t==='music'){panelMusic(p);return}
   if(t==='ai'){renderAI(p);return}
+  if(t==='face'){renderFace(p);return}
   if(!c){p.append(h('div',{class:'note'},'Add a clip first.'));return}
   const r=S.res[c.rid];
   if(t==='speed'){
@@ -839,6 +842,40 @@ function renderQuality(p){const c=cur();
   p.append(chips([[0,'Sharpen: Off'],[1,'Sharpen: Low'],[2,'Sharpen: High']],c?c.sharp||0:0,v=>{const c=cur();if(!c)return toast('Add a clip first');c.sharp=v;commit()}));
   p.append(h('div',{class:'note'},'AI Upscale doubles the detail of a selected photo (needs internet once to load the model). For best video quality, export at 4K.'));
   p.append(h('div',{class:'chips'},h('button',{class:'pri',onclick:aiUpscale},'AI Upscale selected photo')))}
+
+/* ===== Face cover (emoji / blur / pixelate) ===== */
+const FD_M='https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+let _fd=null,_fdP=null,_fC={},_fBusy=false,_fs=null;
+function fdLoad(){if(_fd)return Promise.resolve(_fd);if(_fdP)return _fdP;
+  _fdP=(async()=>{const V=await import(AI_V+'vision_bundle.mjs');const fs=await V.FilesetResolver.forVisionTasks(AI_V+'wasm');
+    const mk=d=>V.FaceDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:FD_M,delegate:d},runningMode:'IMAGE',minDetectionConfidence:.4});
+    try{_fd=await mk('GPU')}catch(e){_fd=await mk('CPU')}return _fd})();
+  _fdP.catch(e=>{_fdP=null;toast('Face model failed to load. Check the internet connection once.')});return _fdP}
+function fdRun(src){const sw=src.videoWidth||src.naturalWidth||src.width,sh=src.videoHeight||src.naturalHeight||src.height,k=Math.min(1,640/Math.max(sw,sh)),w=Math.max(2,Math.round(sw*k)),hh=Math.max(2,Math.round(sh*k));
+  if(!_fs)_fs=document.createElement('canvas');_fs.width=w;_fs.height=hh;_fs.getContext('2d').drawImage(src,0,0,w,hh);
+  const r=_fd.detect(_fs);return (r.detections||[]).map(d=>{const b=d.boundingBox;return{x:b.originX/w,y:b.originY/hh,w:b.width/w,h:b.height/hh}})}
+async function fdPrep(c,src,lt){if(!_fd)await fdLoad();const st=Math.round(lt*1000);if(_fC[c.id]&&_fC[c.id].st===st)return;_fC[c.id]={st,boxes:fdRun(src)}}
+function drawFaces(g,src,lw,lh,c,lt){
+  const st=Math.round(lt*1000);let e=_fC[c.id];
+  if(!_fd){fdLoad().then(()=>render()).catch(()=>{});return}
+  if(!(e&&e.st===st)&&!_aiExp&&!_fBusy){_fBusy=true;setTimeout(()=>{try{_fC[c.id]={st,boxes:fdRun(src)}}catch(x){}_fBusy=false;render()},0)}
+  e=_fC[c.id];if(!e||!e.boxes.length)return;
+  const fc=c.fc,sz=fc.size||1.5;g.save();g.filter='none';
+  for(const b of e.boxes){const cx=(b.x+b.w/2-.5)*lw,cy=(b.y+b.h/2-.5)*lh,w=b.w*lw*sz,hh=b.h*lh*sz;
+    if(fc.style==='emoji'){const fs=Math.max(w,hh)*1.05;g.font=fs+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(fc.emoji||'😀',cx,cy+fs*.06)}
+    else{g.save();g.beginPath();g.ellipse(cx,cy,w/2,hh/2,0,0,Math.PI*2);g.clip();
+      if(fc.style==='blur'){g.filter='blur('+Math.max(6,w/5).toFixed(1)+'px)';g.drawImage(src,-lw/2,-lh/2,lw,lh)}
+      else{const n=Math.max(6,Math.round(w/22)),tw=Math.max(2,Math.round(w/n)),th=Math.max(2,Math.round(hh/n));
+        if(!drawFaces._t)drawFaces._t=document.createElement('canvas');const t=drawFaces._t;t.width=Math.max(2,Math.round(lw/n));t.height=Math.max(2,Math.round(lh/n));
+        t.getContext('2d').drawImage(src,0,0,t.width,t.height);g.imageSmoothingEnabled=false;g.drawImage(t,-lw/2,-lh/2,lw,lh);g.imageSmoothingEnabled=true}
+      g.restore()}}
+  g.restore()}
+function renderFace(p){const c=cur();const fc=c&&c.fc||{on:false,style:'emoji',emoji:'😀',size:1.5};
+  const set=o=>{const c=cur();if(!c)return toast('Add a clip first');c.fc=Object.assign({on:true,style:'emoji',emoji:'😀',size:1.5},c.fc||{},o);commit()};
+  p.append(h('div',{class:'note'},'Hides faces automatically and follows them (needs internet once for the face model).'));
+  p.append(chips([[0,'Off'],['emoji','Emoji'],['blur','Blur'],['pixel','Pixelate']],fc.on?fc.style:0,k=>{if(k===0){const c=cur();if(c&&c.fc){c.fc.on=false;commit()}}else set({on:true,style:k})}));
+  if(fc.on&&fc.style==='emoji')p.append(h('div',{class:'chips'},['😀','😎','🤖','🐱','🦊','🐼','💀','🎭','👽'].map(em=>h('button',{class:fc.emoji===em?'on':'',onclick:()=>set({emoji:em})},em))));
+  if(fc.on)p.append(h('div',{class:'note'},'Size'),chips([[1.2,'S'],[1.5,'M'],[1.9,'L']],fc.size||1.5,k=>set({size:k})))}
 function renderAI(p){
   p.append(h('div',{class:'note'},'Runs on your device, no internet needed:'));
   p.append(h('div',{class:'chips'},h('button',{onclick:()=>aiEnhance()},'Auto Enhance'),h('button',{onclick:()=>aiSilence()},'Remove Silence'),h('button',{onclick:()=>aiScenes()},'Detect Scenes'),h('button',{onclick:()=>aiBeats()},'Beat Markers')));
@@ -1017,6 +1054,7 @@ async function exportFast(o){
       const t=Math.min(f/fps,tot-1e-4);S.T=t;const a=locate(t);
       if(a){const r=S.res[a.c.rid];if(r.type==='video'&&!a.c.rev){const v=elOf(a.c.rid).v;v.pause();const st=srcTime(a.c,a.lt);if(Math.abs(v.currentTime-st)>1/(fps*2)||v.readyState<2)await seekTo(v,st)}}
       if(a&&a.c.key&&a.c.key.on&&a.c.key.ai){const r2=S.res[a.c.rid];_aiExp=true;await aiPrep(a.c,r2.type==='image'?r2.img:elOf(a.c.rid).v,a.lt)}
+      if(a&&a.c.fc&&a.c.fc.on){const r3=S.res[a.c.rid];_aiExp=true;await fdPrep(a.c,r3.type==='image'?r3.img:elOf(a.c.rid).v,a.lt)}
       drawFrame(ctx,W,H,t);
       const fr=new VideoFrame(cv,{timestamp:Math.round(f*1e6/fps),duration:Math.round(1e6/fps)});venc.encode(fr,{keyFrame:f%(fps*2)===0});fr.close();
       while(venc.encodeQueueSize>4)await sleep(1);
