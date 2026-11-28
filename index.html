@@ -652,7 +652,7 @@ $('#emptyVid').onclick=()=>$('#vidIn').click();
  $('#hNew').onclick=()=>{if(S.clips.length)location.href=location.pathname+'?edit';else hide()};$('#hVid').onclick=()=>$('#vidIn').click();$('#hImg').onclick=()=>$('#imgIn').click();$('#hCont').onclick=hide;
  $('#vidIn').addEventListener('change',()=>{if($('#vidIn').files&&$('#vidIn').files.length)hide()});$('#imgIn').addEventListener('change',()=>{if($('#imgIn').files&&$('#imgIn').files.length)hide()});
  const goHome=async()=>{pause();clearTimeout(PJ.tm);await saveProject();show()};$('.logo').onclick=goHome;$('#hHome').onclick=goHome;$('#hHome').innerHTML=ic('home',20);$('.logo').style.cursor='pointer';
- $('#hNew').innerHTML=ic('plus',26)+'New project';$('#hVid').innerHTML=ic('video',28)+'Edit a video';$('#hImg').innerHTML=ic('photo',28)+'Photo slideshow';$('#hCont').textContent='Continue current project';$('#hmk').innerHTML=ic('logo',22).replace('stroke="currentColor"','stroke="#17120a" fill="#17120a"');
+ $('#hNew').innerHTML=ic('plus',20)+'New project';$('#hVid').innerHTML=ic('video',22)+'Edit a video';$('#hImg').innerHTML=ic('photo',22)+'Photo slideshow';$('#hCont').textContent='Continue current project';$('#hmk').innerHTML=ic('logo',22).replace('stroke="currentColor"','stroke="#17120a" fill="#17120a"');
  if(/[?&]edit/.test(location.search))hide()}
 $('#emptyImg').onclick=()=>$('#imgIn').click();
 for(const id of['vidIn','imgIn'])$('#'+id).onchange=async e=>{const f=[...e.target.files];e.target.value='';if(f.length)await addFiles(f)};
