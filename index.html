@@ -353,6 +353,35 @@ async function seekTo(v,t){
   if(!(v.readyState>=1)){await new Promise(r=>{v.addEventListener('loadedmetadata',r,{once:true});v.addEventListener('error',r,{once:true});setTimeout(r,4000)})}
   const d=isFinite(v.duration)?v.duration:1e9;
   return new Promise(res=>{let done=false;const f=()=>{if(done)return;done=true;v.removeEventListener('seeked',f);res()};v.addEventListener('seeked',f);v.currentTime=clamp(t,0,Math.max(0,d-.001));setTimeout(f,2000)})}
+
+async function stemSplit(c,mode){
+  if(S.music&&!confirm('This replaces the current music track. Continue?'))return;
+  pause();busy('Separating audio…',.2);
+  try{
+    const buf=await audioBufferOf(c.rid);
+    if(!buf){unbusy();return alert('Could not read the audio of this clip')}
+    if(buf.numberOfChannels<2){unbusy();return alert('This clip has mono audio, so voice and music cannot be separated this way')}
+    const sr=buf.sampleRate,i0=Math.max(0,Math.floor(c.srcIn*sr)),i1=Math.min(buf.length,Math.floor(c.srcOut*sr)),n=i1-i0;
+    if(n<sr/10){unbusy();return alert('Clip is too short')}
+    const L=buf.getChannelData(0),R=buf.getChannelData(1),mid=new Float32Array(n),side=new Float32Array(n);
+    for(let i=0;i<n;i++){const l=L[i0+i],r=R[i0+i];mid[i]=(l+r)/2;side[i]=(l-r)/2}
+    busy('Separating audio…',.5);
+    const oc=new OfflineAudioContext(1,n,sr);
+    const mk=d=>{const b=oc.createBuffer(1,n,sr);b.copyToChannel(d,0);const s=oc.createBufferSource();s.buffer=b;return s};
+    if(mode==='voice'){const s1=mk(mid),hp=oc.createBiquadFilter(),lp=oc.createBiquadFilter(),g=oc.createGain();hp.type='highpass';hp.frequency.value=150;lp.type='lowpass';lp.frequency.value=7500;g.gain.value=1.6;s1.connect(hp);hp.connect(lp);lp.connect(g);g.connect(oc.destination);s1.start()}
+    else{const s1=mk(side),g1=oc.createGain();g1.gain.value=1.6;s1.connect(g1);g1.connect(oc.destination);s1.start();
+      const s2=mk(mid),lp=oc.createBiquadFilter();lp.type='lowpass';lp.frequency.value=150;s2.connect(lp);lp.connect(oc.destination);s2.start()}
+    const out=await oc.startRendering(),d=out.getChannelData(0);
+    let pk=0;for(let i=0;i<d.length;i++){const v=Math.abs(d[i]);if(v>pk)pk=v}const k=pk>0?Math.min(4,.95/pk):1;
+    const wav=new ArrayBuffer(44+d.length*2),dv=new DataView(wav),W=(o,t)=>{for(let i=0;i<t.length;i++)dv.setUint8(o+i,t.charCodeAt(i))};
+    W(0,'RIFF');dv.setUint32(4,36+d.length*2,true);W(8,'WAVEfmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,sr,true);dv.setUint32(28,sr*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);W(36,'data');dv.setUint32(40,d.length*2,true);
+    for(let i=0;i<d.length;i++)dv.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]*k))*32767,true);
+    const f=new File([wav],(mode==='voice'?'Voice':'Music')+' only.wav',{type:'audio/wav'});
+    const st=clipStart(c);
+    await addMusic(f);S.music.start=st;c.vol=0;setupMusicEl();commit();unbusy();
+    toast(mode==='voice'?'Voice extracted. Original clip sound is muted':'Music extracted (voice reduced). Original clip sound is muted');
+  }catch(e){unbusy();alert('Separation failed: '+(e&&e.message||e))}
+}
 const abufCache={};
 async function audioBufferOf(rid){
   if(abufCache[rid]!==undefined)return abufCache[rid];
@@ -824,7 +853,9 @@ function renderSheet(){
   else if(t==='vol'){
     if(r.type!=='video')p.append(h('div',{class:'note'},'Photos have no audio.'));
     else{p.append(slider('Volume',0,2,.01,()=>c.vol,v=>c.vol=v,v=>Math.round(v*100)+'%'));
-      p.append(h('div',{class:'chips'},h('button',{onclick:()=>{c.vol=0;commit()}},'Mute'),h('button',{onclick:()=>{c.vol=1;commit()}},'100%')))}}
+      p.append(h('div',{class:'chips'},h('button',{onclick:()=>{c.vol=0;commit()}},'Mute'),h('button',{onclick:()=>{c.vol=1;commit()}},'100%')),
+        h('div',{class:'note'},'Separate voice and music (basic: works best on stereo audio with centered voice)'),
+        h('div',{class:'chips'},h('button',{onclick:()=>stemSplit(c,'voice')},'Voice only'),h('button',{onclick:()=>stemSplit(c,'music')},'Music only')))}}
   else if(t==='tf'){
     p.append(h('div',{class:'chips'},h('button',{class:c.fit==='fit'?'on':'',onclick:()=>{c.fit='fit';commit()}},'Fit'),h('button',{class:c.fit==='fill'?'on':'',onclick:()=>{c.fit='fill';commit()}},'Fill'),
       h('button',{class:c.flipH?'on':'',onclick:()=>{c.flipH=!c.flipH;commit()}},'Flip H'),h('button',{class:c.flipV?'on':'',onclick:()=>{c.flipV=!c.flipV;commit()}},'Flip V'),
