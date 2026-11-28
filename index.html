@@ -55,7 +55,7 @@ button:disabled{opacity:.3}
 #home .g2{width:260px;height:260px;background:#7a5cff22;bottom:-80px;right:-60px;animation:gdrift 11s ease-in-out infinite alternate-reverse}
 @keyframes gdrift{to{transform:translate(50px,40px) scale(1.15)}}
 #home>*:not(.glow){position:relative;z-index:1}
-#hfx{width:100%;max-width:340px;height:120px;flex:none;border-radius:16px;box-shadow:0 8px 30px #0008;animation:hfade .8s .05s both}
+#hfx,#hfv{width:100%;max-width:340px;height:120px;flex:none;border-radius:16px;box-shadow:0 8px 30px #0008;animation:hfade .8s .05s both}#hfv{object-fit:cover}
 #home .hdeco>div{position:absolute;left:0;right:0;height:9px;display:flex;gap:5px}
 #home .hdeco .trk1{top:2px}#home .hdeco .trk2{top:15px}#home .hdeco .trk3{top:28px}
 #home .hdeco i{display:block;height:100%;border-radius:5px;background:linear-gradient(180deg,#34343c,#26262c);border:1px solid #3a3a42}
@@ -175,7 +175,7 @@ input[type=color]{padding:2px;height:36px;width:50px}
 </head>
 <body>
 <div id="home"><div class="glow g1"></div><div class="glow g2"></div>
-<canvas id="hfx" width="680" height="190" aria-hidden="true"></canvas>
+<canvas id="hfx" width="680" height="190" aria-hidden="true"></canvas><video id="hfv" src="videoplayback.mp4" muted loop playsinline preload="auto" aria-hidden="true" style="display:none"></video>
 <div class="hl"><span class="mk" id="hmk"></span><b>Cut<i>ora</i></b></div><p class="hs">Free video editor. No watermark.</p>
 <div class="hmain"><button id="hNew" class="hbig"></button>
 <div class="hrow"><button id="hVid"></button><button id="hImg"></button></div></div>
@@ -681,7 +681,7 @@ $('#play').onclick=()=>S.playing?pause():play();
 $('#zin').onclick=()=>{S.pps=Math.min(300,S.pps*1.4);drawTracks();ui()};
 $('#zout').onclick=()=>{S.pps=Math.max(.4,S.pps/1.4);drawTracks();ui()};
 $('#emptyVid').onclick=()=>$('#vidIn').click();
-{const H=$('#home'),hide=()=>{H.hidden=true},show=()=>{$('#hCont').hidden=!S.clips.length;H.hidden=false;renderProjects();homeFx()};renderProjects();homeFx();
+{const H=$('#home'),hide=()=>{H.hidden=true},show=()=>{$('#hCont').hidden=!S.clips.length;H.hidden=false;renderProjects();homeFx();homeVid()};renderProjects();homeFx();homeVid();
  $('#hNew').onclick=()=>{if(S.clips.length)location.href=location.pathname+'?edit';else hide()};$('#hVid').onclick=()=>$('#vidIn').click();$('#hImg').onclick=()=>$('#imgIn').click();$('#hCont').onclick=hide;
  $('#vidIn').addEventListener('change',()=>{if($('#vidIn').files&&$('#vidIn').files.length)hide()});$('#imgIn').addEventListener('change',()=>{if($('#imgIn').files&&$('#imgIn').files.length)hide()});
  const goHome=async()=>{pause();clearTimeout(PJ.tm);await saveProject();show()};$('.logo').onclick=goHome;$('#hHome').onclick=goHome;$('#hHome').innerHTML=ic('home',20);$('.logo').style.cursor='pointer';
@@ -993,6 +993,7 @@ try{if(!localStorage.getItem('cutoraConsent'))setTimeout(showConsent,700)}catch(
 
 /* ===== Home intro graphics: sunset sea + sailing boat + water spray ===== */
 var _fxR=0;
+function homeVid(){const v=$('#hfv'),c=$('#hfx');if(!v||!c)return;v.muted=true;if($('#home').hidden){v.pause();return}const p=v.play();if(p&&p.then)p.then(()=>{v.style.display='block';c.style.display='none'}).catch(()=>{})}
 function homeFx(){if(_fxR)return;const c=$('#hfx');if(!c)return;
   const dpr=Math.min(3,window.devicePixelRatio||1),cw=Math.max(200,c.clientWidth||340),ch=Math.max(80,c.clientHeight||120);
   if(c.width!==Math.round(cw*dpr)){c.width=Math.round(cw*dpr);c.height=Math.round(ch*dpr)}
@@ -1038,7 +1039,7 @@ function homeFx(){if(_fxR)return;const c=$('#hfx');if(!c)return;
   if(still){draw(1.5);return}
   const loop=n=>{if($('#home').hidden||document.hidden){_fxR=0;return}draw((n-t0)/1000);_fxR=requestAnimationFrame(loop)};
   _fxR=requestAnimationFrame(loop)}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#home').hidden){_fxR=0;homeFx()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#home').hidden){_fxR=0;homeFx();homeVid()}else if(document.hidden){const v=$('#hfv');v&&v.pause()}});
 function renderAI(p){
   p.append(h('div',{class:'note'},'Runs on your device, no internet needed:'));
   p.append(h('div',{class:'chips'},h('button',{onclick:()=>aiEnhance()},'Auto Enhance'),h('button',{onclick:()=>aiSilence()},'Remove Silence'),h('button',{onclick:()=>aiScenes()},'Detect Scenes'),h('button',{onclick:()=>aiBeats()},'Beat Markers')));
