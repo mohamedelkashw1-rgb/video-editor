@@ -602,7 +602,7 @@ function drawTracks(){
     b.addEventListener('click',()=>{S.selId=c.id;seekT(clipStart(c)+.001);drawTracks();renderTools();if(S.panel)renderSheet()});
     if(isSel){b.append(trimHandle(c,'l'),trimHandle(c,'r'))}
     tv.append(b);a+=d}
-  tv.append(h('button',{class:'vplus',style:'left:'+(hf-38)+'px',onclick:()=>{S.insAt0=true;$('#vidIn').click()},html:ic('plus',16)}),h('button',{class:'vplus',style:'left:'+(hf+a*S.pps+8)+'px',onclick:()=>{S.insAt0=false;$('#vidIn').click()},html:ic('plus',16)}));
+  tv.append(h('button',{class:'vplus',style:'left:'+(hf-38)+'px',onclick:()=>{S.insAt0=true;$('#vidIn').click()},html:ic('plus',16)}),S.clips.length?h('button',{class:'vplus',style:'left:'+(hf+a*S.pps+8)+'px',onclick:()=>{S.insAt0=false;$('#vidIn').click()},html:ic('plus',16)}):null);
   inner.append(tv);
   const tt=h('div',{class:'trk',style:'top:'+TRK.t+'px;height:26px'});
   for(const t of S.texts){const b=h('div',{class:'blk txt'+(t.id===S.selText?' sel':''),style:'left:'+(hf+t.start*S.pps)+'px;width:'+Math.max(20,t.dur*S.pps-2)+'px;line-height:20px;white-space:nowrap'},t.text.slice(0,20));b.addEventListener('click',()=>{S.selText=t.id;S.selOv=null;S.panel='text';refresh()});tt.append(b)}
