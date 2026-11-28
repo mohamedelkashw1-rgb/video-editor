@@ -43,6 +43,12 @@ button:disabled{opacity:.3}
 #hList{width:100%;max-width:340px;max-height:34vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
 .pc{display:flex;align-items:center;gap:12px;padding:8px;border:1px solid var(--ln);background:var(--p);border-radius:14px;cursor:pointer}.pth{width:64px;height:44px;border-radius:8px;background:#222 center/cover}.pi{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.pi b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pi span{font-size:11px;color:var(--mt)}#home .px{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0;color:var(--mt)}
 #home .hft{position:absolute;bottom:22px;color:var(--mt);font-size:11px;text-align:center;padding:0 24px}
+#consent{position:fixed;inset:0;z-index:300;background:#000c;backdrop-filter:blur(8px);display:flex;align-items:flex-end;justify-content:center;animation:hfade .35s both}
+#consent .cbox{width:100%;max-width:440px;background:var(--p);border:1px solid var(--ln);border-radius:22px 22px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+#consent .ct{font-size:18px;font-weight:600}#consent .cs{font-size:12.5px;color:var(--mt);margin-bottom:4px}
+#consent .cr{display:flex;gap:12px;align-items:flex-start}#consent .ci{width:36px;height:36px;border-radius:11px;background:var(--p2);display:flex;align-items:center;justify-content:center;color:var(--ac);flex:0 0 auto}
+#consent .cr b{display:block;font-size:13.5px;font-weight:600}#consent .cr span:not(.ci){font-size:12px;color:var(--mt)}
+#consent .cgo{padding:14px;font-size:15px;margin-top:6px;border-radius:14px}#consent .cno{background:transparent;border:0;color:var(--mt);padding:8px;font:inherit}
 #home[hidden]{display:none}
 #home .glow{position:absolute;border-radius:50%;filter:blur(70px);pointer-events:none;opacity:.55}
 #home .g1{width:300px;height:300px;background:#f0b44c33;top:-90px;left:-70px;animation:gdrift 9s ease-in-out infinite alternate}
@@ -924,6 +930,26 @@ function renderFace(p){const c=cur();const fc=c&&c.fc||{on:false,style:'emoji',e
   p.append(chips([[0,'Off'],['emoji','Emoji'],['blur','Blur'],['pixel','Pixelate']],fc.on?fc.style:0,k=>{if(k===0){const c=cur();if(c&&c.fc){c.fc.on=false;commit()}}else set({on:true,style:k})}));
   if(fc.on&&fc.style==='emoji')p.append(h('div',{class:'chips'},['😀','😎','🤖','🐱','🦊','🐼','💀','🎭','👽'].map(em=>h('button',{class:fc.emoji===em?'on':'',onclick:()=>set({emoji:em})},em))));
   if(fc.on)p.append(h('div',{class:'note'},'Size'),chips([[1.2,'S'],[1.5,'M'],[1.9,'L']],fc.size||1.5,k=>set({size:k})))}
+
+/* ===== Permissions, wake lock, notifications ===== */
+var _wl=null,_wlWant=false;
+async function wlOn(){_wlWant=true;try{if(navigator.wakeLock&&!_wl){_wl=await navigator.wakeLock.request('screen');_wl.addEventListener('release',()=>{_wl=null})}}catch(e){}}
+function wlOff(){_wlWant=false;try{_wl&&_wl.release()}catch(e){}_wl=null}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&_wlWant&&!_wl)wlOn()});
+async function notifyDone(){try{if(!('Notification' in window)||Notification.permission!=='granted'||!document.hidden)return;
+  const o={body:'Your video is ready. Open Cutora to save or share it.',icon:'icon-192.png',tag:'cutora-export'};
+  const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg&&reg.showNotification)reg.showNotification('Export finished',o);else new Notification('Export finished',o)}catch(e){}}
+function showConsent(){const d=h('div',{id:'consent'},h('div',{class:'cbox'},
+  h('div',{class:'ct'},'Allow Cutora to work for you'),
+  h('div',{class:'cs'},'Everything stays on your device. You are always in control.'),
+  ...[['video','Videos & photos','Pick the files you want to edit from your gallery.'],['music','Audio','Add music or sound files to your projects.'],['export','Storage','Keep your projects saved so you can continue later.'],['check','Notifications','Tell you when an export is finished.']].map(([i,t,x])=>h('div',{class:'cr'},h('span',{class:'ci',html:ic(i,18)}),h('div',{},h('b',{},t),h('span',{},x)))),
+  h('button',{class:'pri cgo',onclick:async()=>{try{localStorage.setItem('cutoraConsent','1')}catch(e){}
+      try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(e){}
+      try{if('Notification' in window&&Notification.permission==='default')await Notification.requestPermission()}catch(e){}
+      d.remove()}},'Allow & continue'),
+  h('button',{class:'cno',onclick:()=>{try{localStorage.setItem('cutoraConsent','0')}catch(e){}d.remove()}},'Not now')));
+  document.body.append(d)}
+try{if(!localStorage.getItem('cutoraConsent'))setTimeout(showConsent,700)}catch(e){}
 function renderAI(p){
   p.append(h('div',{class:'note'},'Runs on your device, no internet needed:'));
   p.append(h('div',{class:'chips'},h('button',{onclick:()=>aiEnhance()},'Auto Enhance'),h('button',{onclick:()=>aiSilence()},'Remove Silence'),h('button',{onclick:()=>aiScenes()},'Detect Scenes'),h('button',{onclick:()=>aiBeats()},'Beat Markers')));
@@ -1088,8 +1114,8 @@ async function pickVideoConfig(W,H,fps,bitrate){
 async function exportFast(o){
   const[W,H]=sizeFor(QUAL[o.q]),fps=o.fps,tot=total();
   const bitrate=Math.round(W*H*fps*o.bpp);const cfg=await pickVideoConfig(W,H,fps,bitrate);if(!cfg)throw new Error('NOCODEC');
-  const prev=[cv.width,cv.height];cv.width=W;cv.height=H;S.exporting=true;S.cancel=false;
-  const cleanup=()=>{S.exporting=false;_ovSkip=false;_aiExp=false;cv.width=prev[0];cv.height=prev[1];render();unbusy()};
+  const prev=[cv.width,cv.height];cv.width=W;cv.height=H;S.exporting=true;S.cancel=false;wlOn();
+  const cleanup=()=>{wlOff();S.exporting=false;_ovSkip=false;_aiExp=false;cv.width=prev[0];cv.height=prev[1];render();unbusy()};
   _ovSkip=true;
   try{
     busy('Preparing…',0);$('#busyCancel').onclick=()=>{S.cancel=true};
@@ -1130,7 +1156,7 @@ async function exportFast(o){
 }
 async function exportRealtime(o){
   const[W,H]=sizeFor(QUAL[o.q]),fps=o.fps,tot=total();const prev=[cv.width,cv.height];cv.width=W;cv.height=H;
-  S.exporting=true;S.cancel=false;const cleanup=()=>{S.exporting=false;_aiExp=false;cv.width=prev[0];cv.height=prev[1];render();unbusy();master.connect(AC.destination)};
+  S.exporting=true;S.cancel=false;wlOn();const cleanup=()=>{wlOff();S.exporting=false;_aiExp=false;cv.width=prev[0];cv.height=prev[1];render();unbusy();master.connect(AC.destination)};
   try{
     for(const c of S.clips)if(c.rev&&!(await ensureReverse(c,true)))throw new Error('rev');
     const sd=AC.createMediaStreamDestination();master.connect(sd);master.disconnect(AC.destination);
@@ -1157,6 +1183,7 @@ function openExport(){
     b.append(h('div',{class:'note'},'Quality'),chips([[.07,'Standard'],[.12,'High'],[.2,'Max']],o.bpp,k=>{o.bpp=k;draw()}));
     const mb=Math.round(W*H*o.fps*o.bpp/8*total()/1048576);
     b.append(h('div',{class:'note'},W+'x'+H+'  -  about '+mb+' MB  -  '+fmt(total())));
+    b.append(h('div',{class:'note'},'Keep Cutora open while exporting. The screen stays awake, and you get a notification when it is done if you switch apps briefly.'));
     b.append(h('div',{class:'note'},hasWC?'Fast export (faster than real time). Keep the screen on.':'Fast export is not supported here. Exporting in real time.'));
     if(o.q==='4k')b.append(h('div',{class:'note'},'4K needs a powerful phone and enough memory. If it stops, try 1440p.'));
     b.append(h('div',{class:'row'},h('button',{class:'pri',style:'flex:1;padding:13px',onclick:go},'Start export'),h('button',{onclick:()=>$('#expSheet').hidden=true},'Close')));
@@ -1166,6 +1193,7 @@ function openExport(){
     try{res=hasWC?await exportFast(o):await exportRealtime(o)}
     catch(e){if(String(e.message)==='NOCODEC'||!hasWC){try{res=await exportRealtime(o)}catch(e2){return toast('Export failed: '+(e2.message||e2))}}else return toast('Export failed: '+(e.message||e))}
     if(!res)return;
+    notifyDone();
     const ext=res.webm?'webm':'mp4',name='Cutora_'+res.H+'p.'+ext,url=URL.createObjectURL(res.blob);
     b.innerHTML='';b.append(h('h3',{style:'margin:0 0 6px;font-size:18px'},'Export complete'),h('div',{class:'note'},res.W+'x'+res.H+'  -  '+res.fps+' fps  -  '+res.mb.toFixed(1)+' MB  -  took '+res.secs.toFixed(1)+' s ('+res.speed.toFixed(1)+'x real time)'),
       h('video',{src:url,controls:true,style:'width:100%;max-height:40vh;background:#000;border-radius:10px',playsinline:true}),
