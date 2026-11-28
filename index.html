@@ -221,7 +221,7 @@ function newClip(rid){const r=S.res[rid];return{id:uid(),rid,srcIn:0,srcOut:r.ty
 
 
 function sizeFor(long){const[a,b]=RATIOS[S.ratio];const k=long/Math.max(a,b);let w=Math.round(a*k/2)*2,hh=Math.round(b*k/2)*2;return[w,hh]}
-const PV=(navigator.deviceMemory||4)>=8?1920:1280;
+const PV=960;
 function setCanvas(long){const[w,hh]=sizeFor(long);cv.width=w;cv.height=hh}
 
 
@@ -364,7 +364,7 @@ function aiSource(src,lw,lh,c,lt){
   if(!_ai){aiLoad().then(()=>render()).catch(()=>{});return src}
   if(!(e&&e.st===st)&&!_aiExp&&!_aiBusy){_aiBusy=true;setTimeout(()=>{try{_aiC[c.id]={st,mask:aiRun(src)}}catch(x){}_aiBusy=false;render()},0)}
   e=_aiC[c.id];if(!e)return src;
-  const k=Math.min(1,2200/Math.max(lw,lh)),w=Math.max(2,Math.round(lw*k)),hh=Math.max(2,Math.round(lh*k));
+  const k=Math.min(1,(S.exporting?2200:1100)/Math.max(lw,lh)),w=Math.max(2,Math.round(lw*k)),hh=Math.max(2,Math.round(lh*k));
   if(!_kc){_kc=document.createElement('canvas');_kg=_kc.getContext('2d',{willReadFrequently:true})}
   if(_kc.width!==w||_kc.height!==hh){_kc.width=w;_kc.height=hh}
   _kg.globalCompositeOperation='source-over';_kg.clearRect(0,0,w,hh);_kg.drawImage(src,0,0,w,hh);
@@ -373,7 +373,7 @@ function aiSource(src,lw,lh,c,lt){
   return _kc}
 
 function keySource(src,lw,lh,key){
-  const k=Math.min(1,2200/Math.max(lw,lh)),w=Math.max(2,Math.round(lw*k)),hh=Math.max(2,Math.round(lh*k));
+  const k=Math.min(1,(S.exporting?2200:1100)/Math.max(lw,lh)),w=Math.max(2,Math.round(lw*k)),hh=Math.max(2,Math.round(lh*k));
   if(!_kc){_kc=document.createElement('canvas');_kg=_kc.getContext('2d',{willReadFrequently:true})}
   if(_kc.width!==w||_kc.height!==hh){_kc.width=w;_kc.height=hh}
   _kg.clearRect(0,0,w,hh);_kg.drawImage(src,0,0,w,hh);
