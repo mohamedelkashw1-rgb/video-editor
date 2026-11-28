@@ -482,7 +482,9 @@ function drawOverlays(g,W,H,T){
     const w=o.w*W,hh=w*r.h/r.w;const a=o.op;
     g.save();g.globalAlpha=clamp(a,0,1);g.translate(o.x*W,o.y*H);g.rotate(o.rot*Math.PI/180);
     if(o.round){const rr=Math.min(w,hh)*.12;g.beginPath();g.roundRect(-w/2,-hh/2,w,hh,rr);g.clip()}
-    g.drawImage(im,-w/2,-hh/2,w,hh);g.restore()}
+    g.drawImage(im,-w/2,-hh/2,w,hh);
+    if(!S.exporting&&o.id===S.selOv){const rr=Math.max(9,W/55);g.globalAlpha=1;g.lineWidth=Math.max(2,W/400);g.strokeStyle='#f0b44c';g.strokeRect(-w/2,-hh/2,w,hh);g.beginPath();g.arc(w/2,hh/2,rr,0,Math.PI*2);g.fillStyle='#f0b44c';g.fill();g.strokeStyle='#17120a';g.lineWidth=Math.max(1.5,W/500);g.stroke()}
+    g.restore()}
 }
 let _bb=null;
 var _ovSkip=false;
@@ -609,7 +611,24 @@ function drawTracks(){
   const to=h('div',{class:'trk',style:'top:'+TRK.o+'px;height:26px'});let oe=0;
   for(const o of S.ovs){const r=S.res[o.rid];oe=Math.max(oe,o.start+o.dur);
     const b=h('div',{class:'blk ov'+(o.id===S.selOv?' sel':''),style:'left:'+(hf+o.start*S.pps)+'px;width:'+Math.max(20,o.dur*S.pps-2)+'px;background-image:url('+(r&&r.thumb||'')+');background-size:auto 100%'});
-    b.addEventListener('click',()=>{S.selOv=o.id;S.selText=null;S.panel='ov';refresh()});to.append(b)}
+    b.addEventListener('click',()=>{if(b._moved){b._moved=false;return}S.selOv=o.id;S.selText=null;S.panel='ov';refresh()});
+    if(o.id===S.selOv){
+      const vmax=()=>r&&r.type==='video'?Math.max(.3,r.dur-(o.vin||0)):60;
+      const mk=(side)=>{const hd=h('div',{class:'hd '+side});hd.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();hd.setPointerCapture(e.pointerId);pause();
+        const x0=e.clientX,s0=o.start,d0=o.dur,v0=o.vin||0,hf2=half();
+        const mv=ev=>{const dl=(ev.clientX-x0)/S.pps;
+          if(side==='l'){let ns=clamp(s0+dl,0,s0+d0-.3);if(r&&r.type==='video'&&v0+(ns-s0)<0)ns=s0-v0;const real=ns-s0;o.start=ns;o.dur=d0-real;if(r&&r.type==='video')o.vin=Math.max(0,v0+real)}
+          else{o.dur=clamp(d0+dl,.3,r&&r.type==='video'?Math.max(.3,r.dur-v0):60)}
+          b.style.left=(hf2+o.start*S.pps)+'px';b.style.width=Math.max(20,o.dur*S.pps-2)+'px';render()};
+        const up=()=>{hd.removeEventListener('pointermove',mv);hd.removeEventListener('pointerup',up);hd.removeEventListener('pointercancel',up);commit()};
+        hd.addEventListener('pointermove',mv);hd.addEventListener('pointerup',up);hd.addEventListener('pointercancel',up)});return hd};
+      b.append(mk('l'),mk('r'));
+      b.style.touchAction='none';
+      b.addEventListener('pointerdown',e=>{if(e.target!==b)return;e.stopPropagation();b.setPointerCapture(e.pointerId);pause();const x0=e.clientX,s0=o.start,hf2=half();let mvd=false;
+        const mv=ev=>{const dl=ev.clientX-x0;if(!mvd&&Math.abs(dl)<4)return;mvd=true;o.start=Math.max(0,s0+dl/S.pps);b.style.left=(hf2+o.start*S.pps)+'px';render()};
+        const up=()=>{b.removeEventListener('pointermove',mv);b.removeEventListener('pointerup',up);b.removeEventListener('pointercancel',up);if(mvd){b._moved=true;commit()}};
+        b.addEventListener('pointermove',mv);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up)})}
+    to.append(b)}
   to.append(h('button',{class:'addb bar',style:'left:'+(hf+(S.ovs.length?oe*S.pps+8:0))+'px;width:'+(S.ovs.length?110:230)+'px',onclick:()=>$('#ovIn').click(),html:ic('plus',14)+'<span>Add photo / video</span>'}));
   inner.append(to);
   const tm=h('div',{class:'trk',style:'top:'+TRK.m+'px;height:26px'});
@@ -683,10 +702,23 @@ $('#emptyVid').innerHTML=ic('video',34)+'Video';$('#emptyImg').innerHTML=ic('pho
 $('#mk').innerHTML=ic('logo',16).replace('stroke="currentColor"','stroke="#17120a" fill="#17120a"');$('#hero').innerHTML=ic('video',28);$('#btnExport').innerHTML=ic('export',18)+'<span>Export</span>';$('#undo').innerHTML=ic('undo',24);$('#redo').innerHTML=ic('redo',24);$('#zin').innerHTML=ic('plus',22);$('#zout').innerHTML=ic('minus',22);$('#play').innerHTML=icPlay;$('#shX').innerHTML=ic('check',24);
 $('#shX').onclick=()=>{S.panel=null;renderTools();renderSheet()};
 
-let drag=null;
-cv.addEventListener('pointerdown',e=>{let t=S.texts.find(x=>x.id===S.selText);if(!t||S.T<t.start||S.T>=t.start+t.dur)t=S.ovs.find(x=>x.id===S.selOv);if(!t||S.T<t.start||S.T>=t.start+t.dur)return;cv.setPointerCapture(e.pointerId);drag=t});
-cv.addEventListener('pointermove',e=>{if(!drag)return;const r=cv.getBoundingClientRect();drag.x=clamp((e.clientX-r.left)/r.width,0,1);drag.y=clamp((e.clientY-r.top)/r.height,0,1);render()});
-cv.addEventListener('pointerup',()=>{if(drag){drag=null;commit()}});
+let drag=null,rsz=null,pts=new Map(),pin=null;
+const cpos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
+const ovAct=()=>{const o=S.ovs.find(x=>x.id===S.selOv);return o&&S.T>=o.start&&S.T<o.start+o.dur?o:null};
+cv.addEventListener('pointerdown',e=>{
+  cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);
+  const o=ovAct();
+  if(pts.size===2&&o){const a=[...pts.values()];pin={o,d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),w:o.w};drag=null;rsz=null;return}
+  if(o&&pts.size===1){const r=S.res[o.rid];if(r){const W=cv.width,H=cv.height,w=o.w*W,hh=w*r.h/r.w,c=Math.cos(o.rot*Math.PI/180),sn=Math.sin(o.rot*Math.PI/180),hx=o.x*W+(w/2)*c-(hh/2)*sn,hy=o.y*H+(w/2)*sn+(hh/2)*c,[nx,ny]=cpos(e);
+      if(Math.hypot(nx*W-hx,ny*H-hy)<Math.max(26,W/22)){rsz=o;return}}}
+  let t=S.texts.find(x=>x.id===S.selText);if(!t||S.T<t.start||S.T>=t.start+t.dur)t=o;if(!t)return;drag=t});
+cv.addEventListener('pointermove',e=>{
+  if(pts.has(e.pointerId))pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pin&&pts.size>=2){const a=[...pts.values()];const d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);pin.o.w=clamp(pin.w*d/pin.d,.05,1.5);render();return}
+  if(rsz){const[nx,ny]=cpos(e),W=cv.width,H=cv.height;rsz.w=clamp(2*Math.hypot(nx*W-rsz.x*W,ny*H-rsz.y*H)/(Math.hypot(1,S.res[rsz.rid].h/S.res[rsz.rid].w)*W),.05,1.5);render();return}
+  if(!drag)return;const r=cv.getBoundingClientRect();drag.x=clamp((e.clientX-r.left)/r.width,0,1);drag.y=clamp((e.clientY-r.top)/r.height,0,1);render()});
+const cup=e=>{pts.delete(e.pointerId);if(pin&&pts.size<2){pin=null;commit();return}if(rsz){rsz=null;commit();return}if(drag&&pts.size===0){drag=null;commit()}};
+cv.addEventListener('pointerup',cup);cv.addEventListener('pointercancel',cup);
 function splitAt(T,quiet){
   const a=locate(T);if(!a)return false;const c=a.c;if(a.lt<.1||a.d-a.lt<.1)return false;if(hasRamp(c)){toast('Set Speed curve to None before splitting');return false}
   const s=srcTime(c,a.lt);const n=JSON.parse(JSON.stringify(c));n.id=uid();
