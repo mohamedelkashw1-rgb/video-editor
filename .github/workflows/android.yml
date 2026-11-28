@@ -135,7 +135,15 @@ jobs:
               private var pendingPerm: PermissionRequest? = null
 
               private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-                  filePathCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
+                  val out = ArrayList<Uri>()
+                  val d = r.data
+                  if (r.resultCode == RESULT_OK && d != null) {
+                      val cd = d.clipData
+                      if (cd != null) { for (i in 0 until cd.itemCount) out.add(cd.getItemAt(i).uri) }
+                      else d.data?.let { out.add(it) }
+                  }
+                  Toast.makeText(this, "Picked " + out.size + " file(s)", Toast.LENGTH_SHORT).show()
+                  filePathCb?.onReceiveValue(if (out.isEmpty()) null else out.toTypedArray())
                   filePathCb = null
               }
               private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -195,7 +203,17 @@ jobs:
                   web.webChromeClient = object : WebChromeClient() {
                       override fun onShowFileChooser(w: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
                           filePathCb?.onReceiveValue(null); filePathCb = cb
-                          return try { picker.launch(p.createIntent()); true } catch (e: Exception) { filePathCb = null; false }
+                          val it = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                              addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
+                              val t = p.acceptTypes.filter { x -> x.contains("/") }.toTypedArray()
+                              if (t.isNotEmpty()) putExtra(Intent.EXTRA_MIME_TYPES, t)
+                              putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                          }
+                          return try { picker.launch(it); true } catch (e: Exception) { filePathCb = null; false }
+                      }
+                      override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+                          if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) runOnUiThread { Toast.makeText(this@MainActivity, "JS: " + m.message().take(140), Toast.LENGTH_LONG).show() }
+                          return true
                       }
                       override fun onPermissionRequest(req: PermissionRequest) { runOnUiThread { req.grant(req.resources) } }
                   }
